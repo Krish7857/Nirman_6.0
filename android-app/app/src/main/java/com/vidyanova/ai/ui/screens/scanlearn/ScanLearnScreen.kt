@@ -1,6 +1,7 @@
 package com.vidyanova.ai.ui.screens.scanlearn
 
 import android.Manifest
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -56,6 +57,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.vidyanova.ai.ui.components.AppTopBar
 import com.vidyanova.ai.ui.theme.Primary
@@ -70,13 +72,14 @@ fun ScanLearnScreen(
     val clipboardManager = LocalClipboardManager.current
     val uiState by viewModel.uiState.collectAsState()
 
-    var tempCameraUri by remember { mutableStateOf<Uri?>(null) }
-
     val takePictureLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.TakePicture()
     ) { success ->
-        if (success && tempCameraUri != null) {
-            viewModel.processImage(tempCameraUri!!)
+        if (success) {
+            val cameraUri = viewModel.currentCameraUri
+            if (cameraUri != null) {
+                viewModel.processImage(cameraUri)
+            }
         }
     }
 
@@ -85,7 +88,6 @@ fun ScanLearnScreen(
     ) { isGranted ->
         if (isGranted) {
             val uri = viewModel.createTempImageUri()
-            tempCameraUri = uri
             takePictureLauncher.launch(uri)
         } else {
             Toast.makeText(
@@ -131,7 +133,17 @@ fun ScanLearnScreen(
             ) {
                 Button(
                     onClick = {
-                        cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
+                        val hasPermission = ContextCompat.checkSelfPermission(
+                            context,
+                            Manifest.permission.CAMERA
+                        ) == PackageManager.PERMISSION_GRANTED
+
+                        if (hasPermission) {
+                            val uri = viewModel.createTempImageUri()
+                            takePictureLauncher.launch(uri)
+                        } else {
+                            cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
+                        }
                     },
                     modifier = Modifier
                         .weight(1f)
