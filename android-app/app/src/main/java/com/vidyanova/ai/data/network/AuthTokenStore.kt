@@ -18,21 +18,15 @@ object AuthTokenStore {
     }
 
     fun getToken(): String? =
-        checkNotNull(preferences) { "AuthTokenStore must be initialized before use" }
-            .getString(TOKEN_KEY, null)
+        preferences?.getString(TOKEN_KEY, null)
 
     fun saveToken(token: String) {
-        check(token.isNotBlank()) { "Authentication token must not be blank" }
-        checkNotNull(preferences) { "AuthTokenStore must be initialized before use" }
-            .edit()
-            .putString(TOKEN_KEY, token)
-            .apply()
+        if (token.isNotBlank()) {
+            preferences?.edit()?.putString(TOKEN_KEY, token)?.apply()
+        }
     }
 
     fun clearToken() {
-        checkNotNull(preferences) { "AuthTokenStore must be initialized before use" }
-            .edit()
-            .remove(TOKEN_KEY)
-            .apply()
+        preferences?.edit()?.remove(TOKEN_KEY)?.apply()
     }
 }

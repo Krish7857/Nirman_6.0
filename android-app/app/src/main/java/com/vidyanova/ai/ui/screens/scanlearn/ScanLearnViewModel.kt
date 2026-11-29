@@ -32,17 +32,22 @@ class ScanLearnViewModel(application: Application) : AndroidViewModel(applicatio
     private val _uiState = MutableStateFlow(ScanLearnUiState())
     val uiState: StateFlow<ScanLearnUiState> = _uiState.asStateFlow()
 
+    var currentCameraUri: Uri? = null
+        private set
+
     fun createTempImageUri(): Uri {
         val imagesDir = File(getApplication<Application>().cacheDir, "scan_images")
         if (!imagesDir.exists()) {
             imagesDir.mkdirs()
         }
         val file = File(imagesDir, "scan_${System.currentTimeMillis()}.jpg")
-        return androidx.core.content.FileProvider.getUriForFile(
+        val uri = androidx.core.content.FileProvider.getUriForFile(
             getApplication(),
             "${getApplication<Application>().packageName}.fileprovider",
             file
         )
+        currentCameraUri = uri
+        return uri
     }
 
     fun processImage(imageUri: Uri) {
