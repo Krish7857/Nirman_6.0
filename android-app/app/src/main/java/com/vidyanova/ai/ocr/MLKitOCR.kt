@@ -11,7 +11,6 @@ import com.google.android.gms.tasks.Tasks
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.devanagari.DevanagariTextRecognizerOptions
-import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.InputStream
@@ -19,48 +18,25 @@ import java.util.concurrent.TimeUnit
 
 class MLKitOCR {
 
-    private val devanagariRecognizer by lazy {
+    private val recognizer by lazy {
         TextRecognition.getClient(DevanagariTextRecognizerOptions.Builder().build())
     }
 
-    private val latinRecognizer by lazy {
-        TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
-    }
-
     suspend fun extractText(context: Context, imageUri: Uri): String = withContext(Dispatchers.IO) {
+        val bitmap = loadAndRotateBitmap(context, imageUri)
+            ?: return@withContext ""
+
+        val inputImage = InputImage.fromBitmap(bitmap, 0)
         var extractedText = ""
 
         try {
-            val inputImage = InputImage.fromFilePath(context, imageUri)
-
-            // Process with Latin (English, Math, Numbers) and Devanagari (Hindi) recognizers
-            val latinTask = latinRecognizer.process(inputImage)
-            val latinText = Tasks.await(latinTask, 12, TimeUnit.SECONDS).text.trim()
-
-            val devTask = devanagariRecognizer.process(inputImage)
-            val devText = Tasks.await(devTask, 12, TimeUnit.SECONDS).text.trim()
-
-            extractedText = when {
-                latinText.isNotBlank() && devText.isNotBlank() -> {
-                    if (latinText == devText) latinText else "$latinText\n$devText"
-                }
-                devText.isNotBlank() -> devText
-                else -> latinText
-            }
+            val task = recognizer.process(inputImage)
+            val textObj = Tasks.await(task, 15, TimeUnit.SECONDS)
+            extractedText = textObj.text.trim()
         } catch (e: Exception) {
-            Log.w(TAG, "InputImage.fromFilePath failed, attempting bitmap fallback: ${e.message}")
-            val bitmap = loadAndRotateBitmap(context, imageUri)
-            if (bitmap != null) {
-                try {
-                    val inputImage = InputImage.fromBitmap(bitmap, 0)
-                    val task = devanagariRecognizer.process(inputImage)
-                    extractedText = Tasks.await(task, 12, TimeUnit.SECONDS).text.trim()
-                } catch (ex: Exception) {
-                    Log.e(TAG, "Fallback OCR failed: ${ex.message}", ex)
-                } finally {
-                    bitmap.recycle()
-                }
-            }
+            Log.e(TAG, "OCR recognition error: ${e.message}", e)
+        } finally {
+            bitmap.recycle()
         }
 
         Log.i(TAG, "OCR extracted ${extractedText.length} characters.")
@@ -74,7 +50,7 @@ class MLKitOCR {
             BitmapFactory.decodeStream(inputStream, null, options)
             inputStream?.close()
 
-            val maxDim = 2048
+            val maxDim = 1600
             var sampleSize = 1
             while (options.outWidth / sampleSize > maxDim || options.outHeight / sampleSize > maxDim) {
                 sampleSize *= 2
